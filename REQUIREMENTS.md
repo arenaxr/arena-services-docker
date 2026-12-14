@@ -8,7 +8,7 @@
 graph TD
     subgraph stack["arena-services-docker"]
         nginx["Nginx<br/>(Web Server / Reverse Proxy)<br/>Ports: 80, 443"]
-        mqtt["Mosquitto<br/>(MQTT Broker)<br/>Ports: 8833, 8883, 9001, 8083"]
+        mqtt["Mosquitto<br/>(MQTT Broker)<br/>Ports: 1883, 8883, 9001, 8083"]
         mongo[("MongoDB<br/>(Document Store)")]
         persist["arena-persist<br/>(Node.js)"]
         account["arena-account<br/>(Django)"]
@@ -80,7 +80,7 @@ graph TD
 |----|-------------|--------|
 | REQ-SD-001 | Nginx reverse proxy serves web client, proxies to persist/account/MQTT/store | [docker-compose.yaml](docker-compose.yaml) |
 | REQ-SD-002 | MongoDB document store for scene persistence and user data | [docker-compose.yaml](docker-compose.yaml) |
-| REQ-SD-003 | Mosquitto MQTT broker with JWT auth plugin (ports 8833/8883/9001/8083) | [docker-compose.yaml](docker-compose.yaml) |
+| REQ-SD-003 | Mosquitto MQTT broker with JWT auth plugin (ports 1883/8883/9001/8083) | [docker-compose.yaml](docker-compose.yaml) |
 | REQ-SD-004 | arena-persist container subscribes to MQTT and writes to MongoDB | [docker-compose.yaml](docker-compose.yaml) |
 | REQ-SD-005 | arena-account container handles OAuth and JWT issuance | [docker-compose.yaml](docker-compose.yaml) |
 | REQ-SD-006 | File Store container ([filebrowser](https://github.com/filebrowser/filebrowser)) for user asset storage | [docker-compose.yaml](docker-compose.yaml) |
