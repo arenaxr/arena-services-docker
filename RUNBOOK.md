@@ -21,7 +21,7 @@ Related tracking issues from the 2026-08 credential security review: [#51](https
 ### Monthly
 
 - **Verify the automation above ran**:
-  - Certs: `echo | openssl s_client -connect $HOSTNAME:443 2>/dev/null | openssl x509 -noout -enddate` (repeat for the Jitsi host). Expect >30 days remaining.
+  - Certs: `echo | openssl s_client -connect $HOSTNAME:443 2>/dev/null | openssl x509 -noout -enddate` (repeat for the Jitsi host on its `PUBLIC_URL` port, e.g. `8443`; when Jitsi shares this machine, port 443 on the Jitsi hostname is this stack's nginx and shows this stack's certificate, not Jitsi's). Expect >30 days remaining.
   - Backups: newest dump in `data/backup/$HOSTNAME` is <24h old; offsite copy (if configured) matches.
   - Jitsi renewal log has a recent successful run.
 - Disk space and container health: `df -h`, `docker ps` (nothing restart-looping), Grafana dashboards load and show data.
@@ -72,7 +72,8 @@ Related tracking issues from the 2026-08 credential security review: [#51](https
 1. Announce a maintenance window: all user sessions, device tokens, and service tokens become invalid.
 2. `./prod.sh down`; `./init.sh` → **Y** to regenerate the root keypair; this also forces regenerating all service tokens.
 3. `./prod.sh up -d`. Verify: web sign-in works end-to-end; `mosquitto_sub` with a fresh token connects; persist/recorder logs clean.
-4. Users with long-term device tokens (arena-py/arena-unity headless) must mint new ones from their web profile.
+4. If a Jitsi server checks ARENA tokens against this stack's public key (its `JWT_ASAP_KEYSERVER` points at this stack's `/conf`), restart Jitsi from its docker folder: `docker compose restart prosody jicofo jvb`. Prosody fetches the public key once, keeps it in memory under the key ID (the hostname, which does not change), and never fetches it again. Until it restarts, every Jitsi login fails with `connection.passwordRequired Invalid signature`, even though MQTT works. Jicofo and JVB connect to Prosody, so restart them with it. Verify: open a scene and confirm audio and video connect.
+5. Users with long-term device tokens (arena-py/arena-unity headless) must mint new ones from their web profile.
 
 ### Rotate Google OAuth client secrets
 
