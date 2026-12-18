@@ -63,9 +63,9 @@ Related tracking issues from the 2026-08 credential security review: [#51](https
 
 1. `./prod.sh down` (or `staging.sh`).
 2. `./init.sh` → answer **N** to new secrets, **N** to new keypair, **Y** to regenerate service tokens (prompt in `init-config.sh`).
-3. Until [#51](https://github.com/arenaxr/arena-services-docker/issues/51) lands: `chmod 600 secret.env data/keys/cli_token.json` and remove `secret.tmp` / `secret.env.bak` (the `.bak` holds the *previous, still-valid* tokens).
+3. Until [#51](https://github.com/arenaxr/arena-services-docker/issues/51) lands: `chmod 600 secret.env` and remove `secret.tmp` / `secret.env.bak` (the `.bak` holds the *previous, still-valid* tokens). `init-config.sh` already makes `data/keys/cli_token.json` and `data/keys/cli_token_aliases.sh` readable by their owner only.
 4. `./prod.sh up -d`; confirm arena-persist's startup log shows the new expiry and no CRITICAL token warning.
-5. Distribute the new CLI token to whoever needs it **by direct secure channel — never chat/webhook**.
+5. Distribute the new CLI token to whoever needs it **by direct secure channel — never chat/webhook**. The ready-made mosquitto aliases are in `data/keys/cli_token_aliases.sh`; the Slack webhook (if configured) only posts a notice with the host, the validity dates and that file name.
 
 ### Rotate the JWT signing keypair (flag day)
 
