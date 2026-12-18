@@ -79,15 +79,29 @@ if [ -z "$CONFIG_FILES_ONLY" ]; then
         tn="SERVICE_${s^^}_JWT"
         echo "$tn=$(python ./init-utils/genjwt.py -i $HOSTNAME -k $JWT_KEY_FILE_PRIV $s)" >> secret.env
       done
-      # generate a token for cli tools (for developers) and announce it in slack
+      # generate a token for cli tools (for developers) and mosquitto aliases that use it.
+      # The token can publish and subscribe to every topic, so only the owner can read these files,
+      # and the token is never sent anywhere: an admin of this host shares the aliases directly.
+      CLI_TOKEN_FILE=./data/keys/cli_token.json
+      CLI_ALIASES_FILE=./data/keys/cli_token_aliases.sh
       cli_token_json=$(python ./init-utils/genjwt.py -i $HOSTNAME -k $JWT_KEY_FILE_PRIV -j cli)
-      echo $cli_token_json > ./data/keys/cli_token.json
-      # Only push to Slack for remote deployments (blacklist common local development hostnames)
+      username=$(echo $cli_token_json | python3 -c "import sys, json; print(json.load(sys.stdin)['username'])")
+      cli_token=$(echo $cli_token_json | python3 -c "import sys, json; print(json.load(sys.stdin)['token'])")
+      alias_name="${HOSTNAME%%.*}"
+      (
+        umask 077
+        echo $cli_token_json > $CLI_TOKEN_FILE
+        echo "alias ${alias_name}_pub='mosquitto_pub -h $HOSTNAME -p 8883 -u $username -P $cli_token'" > $CLI_ALIASES_FILE
+        echo "alias ${alias_name}_sub='mosquitto_sub -h $HOSTNAME -p 8883 -u $username -P $cli_token'" >> $CLI_ALIASES_FILE
+      )
+      # umask only applies to new files; an older token file may still be readable by others
+      chmod 600 $CLI_TOKEN_FILE $CLI_ALIASES_FILE && chown $OWNER $CLI_TOKEN_FILE $CLI_ALIASES_FILE
+      cli_token_valid=$(echo $cli_token | python3 -c "import sys, json, base64, datetime; p = sys.stdin.read().strip().split('.')[1]; c = json.loads(base64.urlsafe_b64decode(p + '=' * (-len(p) % 4))); f = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC'); print(f(c['iat']) + ' to ' + f(c['exp']))")
+      echo "CLI token aliases written to ${CLI_ALIASES_FILE#./} (owner only), valid $cli_token_valid."
+      # Only notify Slack for remote deployments (blacklist common local development hostnames)
       if [ ! -z "$SLACK_DEV_CHANNEL_WEBHOOK" ] && [[ "$HOSTNAME" != "localhost" && "$HOSTNAME" != "mac" && "$HOSTNAME" != "arena.local" && "$HOSTNAME" != *.local ]]; then
-        username=$(echo $cli_token_json | python3 -c "import sys, json; print(json.load(sys.stdin)['username'])")
-        cli_token=$(echo $cli_token_json | python3 -c "import sys, json; print(json.load(sys.stdin)['token'])")
-        alias_name="${HOSTNAME%%.*}"
-        curl_data="{\"text\":\"New MQTT token for $HOSTNAME\", \"attachments\": [ {\"text\":\"\`\`\`alias ${alias_name}_pub='mosquitto_pub -h $HOSTNAME -p 8883 -u $username -P $cli_token'\`\`\`\"}, {\"text\":\"\`\`\`alias ${alias_name}_sub='mosquitto_sub -h $HOSTNAME -p 8883 -u $username -P $cli_token'\`\`\`\"} ]}"
+        # a notice only: never post the token or the aliases
+        curl_data=$(NOTICE_HOST="$HOSTNAME" NOTICE_VALID="$cli_token_valid" NOTICE_FILE="${CLI_ALIASES_FILE#./}" python3 -c "import json, os; e = os.environ; print(json.dumps({'text': 'New MQTT CLI token generated for ' + e['NOTICE_HOST'] + ', valid ' + e['NOTICE_VALID'] + '. An admin of ' + e['NOTICE_HOST'] + ' can find its mosquitto aliases in ' + e['NOTICE_FILE'] + ' in the arena-services-docker folder.'}))")
         curl -X POST -H 'Content-type: application/json' --data "$curl_data" $SLACK_DEV_CHANNEL_WEBHOOK
       fi
 
