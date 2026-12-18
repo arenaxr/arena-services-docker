@@ -73,6 +73,7 @@ if [ -z "$CONFIG_FILES_ONLY" ]; then
       grep -v '^SERVICE_' secret.env > secret.tmp # remove all service tokens
       cp secret.env secret.env.bak
       cp secret.tmp secret.env
+      rm -f secret.tmp
       services=("arena_persist" "arena_arts" "py_runtime" "mqttbr" "arena_recorder")
       for s in "${services[@]}"
       do
@@ -114,6 +115,19 @@ if [ -z "$CONFIG_FILES_ONLY" ]; then
     fi
 
 fi # CONFIG_FILES_ONLY
+
+# secret.env and .env hold service tokens, passwords and OAuth client secrets, and secret.env.bak the previous
+# ones (its service tokens keep working until they expire, unless the RSA key pair was replaced).
+# Only their owner can read them. Files written here belong to root, so they go back to the user running init.sh.
+for f in secret.env secret.env.bak .env; do
+  if [ -f "$f" ]; then
+    chown $OWNER "$f" && chmod 600 "$f"
+  fi
+done
+rm -f secret.tmp
+if [ -f secret.env.bak ]; then
+  echocolor ${WARNING} "secret.env.bak keeps the previous secrets and service tokens. Delete it once the stack works with the new ones."
+fi
 
 # check inputs to generate conf/ files exist (if replied 'N' above, configuration should exist from previous runs)
 [ ! -f secret.env ] && exiterr "File secret.env not found. This is required to generate config. Did you run init.sh ? Must create secrets successfuly."
